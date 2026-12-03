@@ -23,6 +23,7 @@ export type Database = {
           target_email: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -48,6 +49,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           call_id: string
           state?: string
@@ -75,15 +77,16 @@ export type Database = {
           call_id: string
           created_at: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           recipient_id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           call_id: string
           created_at?: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           recipient_id: string
           sender_id: string
         }
@@ -91,7 +94,7 @@ export type Database = {
           call_id?: string
           created_at?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           recipient_id?: string
           sender_id?: string
         }
@@ -115,6 +118,7 @@ export type Database = {
           kind: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           caller_id: string
           chat_id: string
@@ -153,6 +157,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bubble_color?: string
           chat_id: string
@@ -194,6 +199,7 @@ export type Database = {
           name: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           background_type?: string
           background_value?: string
@@ -233,6 +239,7 @@ export type Database = {
           read_at: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_path?: string | null
           body: string
@@ -274,6 +281,7 @@ export type Database = {
           target_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           nickname: string
           owner_id?: string
@@ -299,6 +307,7 @@ export type Database = {
           username: string
           username_changed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string
