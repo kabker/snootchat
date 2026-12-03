@@ -39,7 +39,7 @@ export function ChatsPanel({ userId, activeChatId }: { userId: string; activeCha
     const channel = supabase
       .channel(`user-updates-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_members" }, () => load())
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => load())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -194,7 +194,7 @@ function ChatRow({ chat, active, onOpen }: { chat: ChatSummary; active: boolean;
       <div className="flex-1 min-w-0">
         <p className="font-semibold truncate">{title}</p>
         <p className="text-sm text-muted-foreground truncate">
-          {chat.last_message?.body ?? "Request sent"}
+          {chat.last_message?.deleted_at ? "Message deleted" : chat.last_message?.body || "Request sent"}
         </p>
       </div>
     </Button>

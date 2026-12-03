@@ -16,3 +16,8 @@
 # Settings cleanup
 - [x] Remove account merging from Settings, delete merge page and server functions, mark merge data deprecated.
 - [x] Make the Groups tab switch a filled circle when on and an unfilled circle when off, and verify it saves.
+
+# Message editing and deleting
+- [x] Add edit, save, cancel, and delete controls to the sender's messages.
+- [x] Show edited labels, deleted-message placeholders, and updated chat previews.
+- [x] Verify sending, editing, and deleting in a real preview conversation.

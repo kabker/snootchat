@@ -8,7 +8,7 @@ export type ChatSummary = {
   updated_at: string;
   status: "pending" | "accepted" | "declined";
   other_members: { id: string; username: string; display_name: string; avatar_url: string | null }[];
-  last_message: { body: string; created_at: string; sender_id: string } | null;
+  last_message: { body: string; created_at: string; sender_id: string; deleted_at: string | null } | null;
 };
 
 export async function fetchMyChats(userId: string): Promise<ChatSummary[]> {
@@ -28,7 +28,7 @@ export async function fetchMyChats(userId: string): Promise<ChatSummary[]> {
       .in("chat_id", chatIds),
     supabase
       .from("messages")
-      .select("chat_id, body, created_at, sender_id, attachment_path")
+      .select("chat_id, body, created_at, sender_id, attachment_path, deleted_at")
       .in("chat_id", chatIds)
       .order("created_at", { ascending: false }),
   ]);
@@ -46,9 +46,16 @@ export async function fetchMyChats(userId: string): Promise<ChatSummary[]> {
 
   const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
-  const lastByChat = new Map<string, { body: string; created_at: string; sender_id: string }>();
+  const lastByChat = new Map<string, NonNullable<ChatSummary["last_message"]>>();
   (lastMessages ?? []).forEach((m) => {
-    if (!lastByChat.has(m.chat_id)) lastByChat.set(m.chat_id, { body: m.attachment_path ? "Photo" : m.body, created_at: m.created_at, sender_id: m.sender_id });
+    if (!lastByChat.has(m.chat_id)) {
+      lastByChat.set(m.chat_id, {
+        body: m.deleted_at ? "" : m.attachment_path ? "Photo" : m.body,
+        created_at: m.created_at,
+        sender_id: m.sender_id,
+        deleted_at: m.deleted_at,
+      });
+    }
   });
 
   return memberships

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { bubbleClasses, BUBBLE_COLORS, CHAT_BACKGROUNDS, type BubbleColor, type PresetId } from "@/lib/chat-presets";
 import { resolveStorageUrl, uploadFile } from "@/lib/storage";
-import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, Users, X, UserRound, ChevronRight, Paperclip, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, Users, X, UserRound, ChevronRight, Paperclip, Loader2, Pencil, Trash2 } from "lucide-react";
 import type { ProfileLite } from "@/lib/chats";
 import { UserSearch } from "@/components/UserSearch";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,8 @@ type Message = {
   delivered_at: string | null;
   read_at?: string | null;
   attachment_path: string | null;
+  edited_at: string | null;
+  deleted_at: string | null;
 };
 
 function ChatThread() {
@@ -68,6 +70,11 @@ function ChatThread() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Message | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [showBg, setShowBg] = useState(false);
   const [showBubble, setShowBubble] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
@@ -172,6 +179,8 @@ function ChatThread() {
     setChat(null);
     setMembers([]);
     setMessages([]);
+    setEditingId(null);
+    setDeleteTarget(null);
     loadAll(true);
     const ch = supabase
       .channel(`chat-${chatId}`)
@@ -286,6 +295,72 @@ function ChatThread() {
     if (error) {
       toast.error(error.message);
       setInput(text);
+    }
+  }
+
+  function startEditing(message: Message) {
+    if (message.deleted_at) return;
+    setEditingId(message.id);
+    setEditDraft(message.body);
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setEditDraft("");
+  }
+
+  async function saveEdit(message: Message) {
+    const body = editDraft.trim();
+    if (!body) {
+      toast.error("Message cannot be empty");
+      return;
+    }
+    if (body === message.body) {
+      cancelEditing();
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const { data, error } = await supabase
+        .from("messages")
+        .update({ body })
+        .eq("id", message.id)
+        .eq("sender_id", userId)
+        .is("deleted_at", null)
+        .select()
+        .single();
+      if (error) throw error;
+      setMessages((previous) => previous.map((item) => item.id === message.id ? data as Message : item));
+      cancelEditing();
+      toast.success("Message edited");
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function deleteMessage() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase
+        .from("messages")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", deleteTarget.id)
+        .eq("sender_id", userId)
+        .is("deleted_at", null)
+        .select()
+        .single();
+      if (error) throw error;
+      setMessages((previous) => previous.map((item) => item.id === deleteTarget.id ? data as Message : item));
+      if (editingId === deleteTarget.id) cancelEditing();
+      setDeleteTarget(null);
+      toast.success("Message deleted");
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -453,23 +528,90 @@ function ChatThread() {
             const mine = m.sender_id === userId;
             const sender = members.find((x) => x.user_id === m.sender_id);
             const color: BubbleColor = mine ? myMembership.bubble_color : "blue"; // gray for others
+            const editing = editingId === m.id;
             return (
-              <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <div key={m.id} data-message-id={m.id} className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+                {mine && !m.deleted_at && !editing && (
+                  <div className="flex shrink-0 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 rounded-full bg-background/80 text-muted-foreground hover:text-foreground"
+                      aria-label="Edit message"
+                      title="Edit message"
+                      onClick={() => startEditing(m)}
+                    >
+                      <Pencil className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 rounded-full bg-background/80 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete message"
+                      title="Delete message"
+                      onClick={() => setDeleteTarget(m)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                )}
                 <div className="max-w-[75%] flex flex-col gap-0.5">
                   {chat.is_group && !mine && sender && (
                     <span className="text-[11px] text-foreground bg-background/80 rounded-full px-2 self-start">{nameOf(sender.profile)}</span>
                   )}
-                  {m.attachment_path && <MessageImage path={m.attachment_path} />}
-                  {m.body && <div
-                    className={`px-4 py-2 rounded-2xl whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                      mine
-                        ? bubbleClasses(color)
-                        : "bg-bubble-gray text-bubble-gray-foreground"
-                    }`}
-                  >
-                    {m.body}
-                  </div>}
-                  {mine && (
+                  {m.deleted_at ? (
+                    <div className="rounded-2xl border border-border bg-card/80 px-4 py-2 text-sm italic text-muted-foreground">
+                      Message deleted
+                    </div>
+                  ) : (
+                    <>
+                      {m.attachment_path && <MessageImage path={m.attachment_path} />}
+                      {editing ? (
+                        <div className="min-w-56 rounded-2xl bg-card p-2 shadow-sm ring-1 ring-border">
+                          <textarea
+                            autoFocus
+                            aria-label="Edit message text"
+                            value={editDraft}
+                            maxLength={4000}
+                            rows={3}
+                            onChange={(event) => setEditDraft(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape") cancelEditing();
+                              if (event.key === "Enter" && !event.shiftKey) {
+                                event.preventDefault();
+                                void saveEdit(m);
+                              }
+                            }}
+                            className="w-full resize-none rounded-xl bg-input px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                          />
+                          <div className="mt-2 flex justify-end gap-2">
+                            <Button type="button" variant="ghost" size="sm" onClick={cancelEditing} disabled={savingEdit}>Cancel</Button>
+                            <Button type="button" size="sm" onClick={() => void saveEdit(m)} disabled={savingEdit || !editDraft.trim()}>
+                              {savingEdit ? <Loader2 className="size-4 animate-spin" /> : "Save"}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : m.body ? (
+                        <div
+                          className={`px-4 py-2 rounded-2xl whitespace-pre-wrap [overflow-wrap:anywhere] ${
+                            mine
+                              ? bubbleClasses(color)
+                              : "bg-bubble-gray text-bubble-gray-foreground"
+                          }`}
+                        >
+                          {m.body}
+                        </div>
+                      ) : null}
+                      {m.edited_at && !editing && (
+                        <span className={`text-[10px] text-muted-foreground bg-background/80 rounded-full px-1.5 ${mine ? "self-end" : "self-start"}`}>
+                          Edited
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {mine && !editing && (
                     <span className="self-end text-[10px] text-muted-foreground bg-background/80 rounded-full px-1.5 flex items-center gap-0.5">
                       {m.delivered_at ? <CheckCheck className="w-3 h-3" /> : <Check className="w-3 h-3" />}
                       {m.read_at ? "Seen" : m.delivered_at ? "Delivered" : "Sent"}
@@ -567,6 +709,18 @@ function ChatThread() {
       {chat.is_group && <Button variant="ghost" onClick={() => setShowMembers(true)} className="w-full justify-start h-12"><Users /> Members <ChevronRight className="ml-auto" /></Button>}
     </aside>}
 
+      {deleteTarget && (
+        <Sheet onClose={() => { if (!deleting) setDeleteTarget(null); }} title="Delete message?">
+          <p className="mt-3 text-sm text-muted-foreground">Everyone in the chat will see “Message deleted.” This can’t be undone.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button>
+            <Button type="button" variant="destructive" onClick={() => void deleteMessage()} disabled={deleting}>
+              {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              Delete
+            </Button>
+          </div>
+        </Sheet>
+      )}
       {bgFile && <ImageCropper file={bgFile} aspect={9 / 16} shape="rect" title="Crop background" onCancel={() => setBgFile(null)} onDone={(f) => void uploadBackground(f)} />}
       {iconFile && <ImageCropper file={iconFile} onCancel={() => setIconFile(null)} onDone={(f) => void uploadGroupIcon(f)} />}
       {showBubble && (
