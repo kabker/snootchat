@@ -21,3 +21,8 @@
 - [x] Add edit, save, cancel, and delete controls to the sender's messages.
 - [x] Show edited labels, deleted-message placeholders, and updated chat previews.
 - [x] Verify sending, editing, and deleting in a real preview conversation.
+
+# Message reactions
+- [ ] Add secure per-message reactions with a full emoji picker.
+- [ ] Show live grouped reaction counts and let participants change or remove their own reaction.
+- [ ] Test reaction rules and verify the flow in a real preview conversation.

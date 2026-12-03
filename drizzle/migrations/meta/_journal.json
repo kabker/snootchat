@@ -64,6 +64,27 @@
       "when": 1794245544522,
       "tag": "0008_message_edit_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796308182857,
+      "tag": "0009_add_message_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796308301844,
+      "tag": "0010_support_full_emoji_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796308482161,
+      "tag": "0011_allow_own_reaction_changes",
+      "breakpoints": true
     }
   ]
 }

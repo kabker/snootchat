@@ -1,18 +1,21 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import EmojiPicker, { EmojiStyle, Theme } from "emoji-picker-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { bubbleClasses, BUBBLE_COLORS, CHAT_BACKGROUNDS, type BubbleColor, type PresetId } from "@/lib/chat-presets";
 import { resolveStorageUrl, uploadFile } from "@/lib/storage";
-import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, Users, X, UserRound, ChevronRight, Paperclip, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, SmilePlus, Users, X, UserRound, ChevronRight, Paperclip, Loader2, Pencil, Trash2 } from "lucide-react";
 import type { ProfileLite } from "@/lib/chats";
 import { UserSearch } from "@/components/UserSearch";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MessageImage } from "@/components/MessageImage";
 import { ImageCropper } from "@/components/ImageCropper";
 import { useNicknames, saveNickname } from "@/lib/nicknames";
 import { canCall, imageExtension } from "@/lib/call-rules";
+import { groupReactions, nextReaction, type MessageReaction } from "@/lib/message-reactions";
 
 export const Route = createFileRoute("/_authenticated/chats/$chatId")({
   component: ChatThread,
@@ -67,6 +70,8 @@ function ChatThread() {
   const [chat, setChat] = useState<Chat | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [reactions, setReactions] = useState<MessageReaction[]>([]);
+  const [pendingReactionId, setPendingReactionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -164,9 +169,21 @@ function ChatThread() {
           .eq("chat_id", chatId)
           .order("created_at", { ascending: true });
         if (messagesError) throw messagesError;
-        setMessages((msgs ?? []) as Message[]);
+        const loadedMessages = (msgs ?? []) as Message[];
+        setMessages(loadedMessages);
+        if (loadedMessages.length > 0) {
+          const { data: reactionRows, error: reactionsError } = await supabase
+            .from("message_reactions")
+            .select("id, message_id, user_id, emoji, created_at")
+            .in("message_id", loadedMessages.map((message) => message.id));
+          if (reactionsError) throw reactionsError;
+          setReactions((reactionRows ?? []) as MessageReaction[]);
+        } else {
+          setReactions([]);
+        }
       } else {
         setMessages([]);
+        setReactions([]);
       }
     } catch (error) {
       setLoadError((error as Error).message);
@@ -179,6 +196,7 @@ function ChatThread() {
     setChat(null);
     setMembers([]);
     setMessages([]);
+    setReactions([]);
     setEditingId(null);
     setDeleteTarget(null);
     loadAll(true);
@@ -196,6 +214,17 @@ function ChatThread() {
           const msg = payload.new as Message;
           setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
         }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const oldReaction = payload.old as Partial<MessageReaction>;
+          if (oldReaction.id) {
+            setReactions((previous) => previous.filter((reaction) => reaction.id !== oldReaction.id));
+          }
+          return;
+        }
+        const reaction = payload.new as MessageReaction;
+        setReactions((previous) => [...previous.filter((item) => item.id !== reaction.id), reaction]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_members", filter: `chat_id=eq.${chatId}` }, () => loadAll())
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chats", filter: `id=eq.${chatId}` }, (payload) => setChat(payload.new as Chat))
@@ -364,6 +393,68 @@ function ChatThread() {
     }
   }
 
+  async function reactToMessage(message: Message, emoji: string) {
+    if (pendingReactionId || message.deleted_at || myMembership?.status !== "accepted") return;
+    const existing = reactions.find((reaction) => reaction.message_id === message.id && reaction.user_id === userId);
+    const selected = nextReaction(existing?.emoji, emoji);
+    setPendingReactionId(message.id);
+
+    try {
+      if (existing && selected === null) {
+        setReactions((previous) => previous.filter((reaction) => reaction.id !== existing.id));
+        const { error } = await supabase
+          .from("message_reactions")
+          .delete()
+          .eq("id", existing.id)
+          .eq("user_id", userId);
+        if (error) {
+          setReactions((previous) => previous.some((reaction) => reaction.id === existing.id) ? previous : [...previous, existing]);
+          throw error;
+        }
+        return;
+      }
+
+      if (!selected) return;
+      const optimistic: MessageReaction = existing
+        ? { ...existing, emoji: selected }
+        : {
+            id: `pending-${message.id}-${userId}`,
+            message_id: message.id,
+            user_id: userId,
+            emoji: selected,
+            created_at: new Date().toISOString(),
+          };
+      setReactions((previous) => [
+        ...previous.filter((reaction) => !(reaction.message_id === message.id && reaction.user_id === userId)),
+        optimistic,
+      ]);
+      const { data, error } = await supabase
+        .from("message_reactions")
+        .upsert(
+          { message_id: message.id, user_id: userId, emoji: selected },
+          { onConflict: "message_id,user_id" },
+        )
+        .select("id, message_id, user_id, emoji, created_at")
+        .single();
+      if (error) {
+        setReactions((previous) => [
+          ...previous.filter((reaction) => !(reaction.message_id === message.id && reaction.user_id === userId)),
+          ...(existing ? [existing] : []),
+        ]);
+        throw error;
+      }
+      const saved = data as MessageReaction;
+      setReactions((previous) => [
+        ...previous.filter((reaction) => !(reaction.message_id === message.id && reaction.user_id === userId)),
+        saved,
+      ]);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setPendingReactionId(null);
+    }
+  }
+
   async function sendAttachment(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -529,10 +620,16 @@ function ChatThread() {
             const sender = members.find((x) => x.user_id === m.sender_id);
             const color: BubbleColor = mine ? myMembership.bubble_color : "blue"; // gray for others
             const editing = editingId === m.id;
+            const reactionGroups = groupReactions(reactions, m.id, userId);
             return (
               <div key={m.id} data-message-id={m.id} className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
                 {mine && !m.deleted_at && !editing && (
                   <div className="flex shrink-0 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <ReactionPicker
+                      align="end"
+                      disabled={pendingReactionId === m.id}
+                      onSelect={(emoji) => void reactToMessage(m, emoji)}
+                    />
                     <Button
                       type="button"
                       variant="ghost"
@@ -611,6 +708,30 @@ function ChatThread() {
                       )}
                     </>
                   )}
+                  {!m.deleted_at && reactionGroups.length > 0 && (
+                    <div className={`flex flex-wrap gap-1 py-0.5 ${mine ? "justify-end" : "justify-start"}`} aria-label="Message reactions">
+                      {reactionGroups.map((group) => (
+                        <Button
+                          key={group.emoji}
+                          type="button"
+                          variant="ghost"
+                          disabled={pendingReactionId === m.id}
+                          aria-pressed={group.reactedByMe}
+                          aria-label={`${group.reactedByMe ? "Remove your" : "React with"} ${group.emoji} reaction, ${group.count} total`}
+                          title={group.reactedByMe ? "Remove your reaction" : `React with ${group.emoji}`}
+                          onClick={() => void reactToMessage(m, group.emoji)}
+                          className={`h-7 gap-1 rounded-full border px-2 text-sm shadow-sm ${
+                            group.reactedByMe
+                              ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
+                              : "border-border bg-background/90 text-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          <span aria-hidden="true">{group.emoji}</span>
+                          <span className="text-xs font-medium">{group.count}</span>
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   {mine && !editing && (
                     <span className="self-end text-[10px] text-muted-foreground bg-background/80 rounded-full px-1.5 flex items-center gap-0.5">
                       {m.delivered_at ? <CheckCheck className="w-3 h-3" /> : <Check className="w-3 h-3" />}
@@ -619,6 +740,15 @@ function ChatThread() {
                     </span>
                   )}
                 </div>
+                {!mine && !m.deleted_at && (
+                  <div className="flex shrink-0 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <ReactionPicker
+                      align="start"
+                      disabled={pendingReactionId === m.id}
+                      onSelect={(emoji) => void reactToMessage(m, emoji)}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -793,6 +923,56 @@ function ChatThread() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function ReactionPicker({
+  align,
+  disabled,
+  onSelect,
+}: {
+  align: "start" | "end";
+  disabled: boolean;
+  onSelect: (emoji: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={disabled}
+          className="size-8 rounded-full bg-background/80 text-muted-foreground hover:text-primary"
+          aria-label="Add reaction to message"
+          title="Add reaction"
+        >
+          {disabled ? <Loader2 className="size-4 animate-spin" /> : <SmilePlus className="size-4" />}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align={align}
+        sideOffset={8}
+        className="w-auto overflow-hidden rounded-2xl border-border bg-popover p-0 shadow-xl"
+      >
+        <EmojiPicker
+          width="min(350px, calc(100vw - 2rem))"
+          height={400}
+          theme={Theme.LIGHT}
+          emojiStyle={EmojiStyle.NATIVE}
+          lazyLoadEmojis
+          autoFocusSearch={false}
+          searchPlaceholder="Search emoji"
+          previewConfig={{ showPreview: false }}
+          onEmojiClick={(emojiData) => {
+            onSelect(emojiData.emoji);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
