@@ -85,6 +85,13 @@
       "when": 1796308482161,
       "tag": "0011_allow_own_reaction_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796418690676,
+      "tag": "0012_restrict_avatar_reads_to_authorized_profiles",
+      "breakpoints": true
     }
   ]
 }
