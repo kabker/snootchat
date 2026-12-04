@@ -30,3 +30,9 @@
 # Appearance
 - [x] Add Light and Dark choices in Settings with account-synced persistence.
 - [x] Verify switching, reloading, and a second device session.
+
+# Selected security fixes
+- [x] Hide private profile details from people without a shared chat while preserving username discovery.
+- [x] Require pending invitations and prevent chat ownership transfers by members.
+- [x] Replace reusable chat-media links with membership-checked downloads.
+- [x] Test the five selected rules and mark only their findings fixed.

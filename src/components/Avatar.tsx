@@ -17,15 +17,22 @@ export function Avatar({
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
+    let objectUrl: string | null = null;
     if (!avatarPath) {
       setUrl(null);
       return;
     }
     resolveStorageUrl(avatarPath, bucket).then((u) => {
-      if (!cancelled) setUrl(u);
+      objectUrl = u?.startsWith("blob:") ? u : null;
+      if (cancelled) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      setUrl(u);
     });
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [avatarPath, bucket]);
 

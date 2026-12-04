@@ -302,15 +302,27 @@ function ChatThread() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length]);
 
-  // Resolve custom background URL
+  // Download custom backgrounds through the current member's storage access.
   useEffect(() => {
-    if (!chat) return;
-    if (chat.background_type === "custom") {
-      resolveStorageUrl(chat.background_value, "chat-backgrounds").then(setCustomBgUrl);
-    } else {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    if (!chat || chat.background_type !== "custom") {
       setCustomBgUrl(null);
+      return;
     }
-  }, [chat]);
+    resolveStorageUrl(chat.background_value, "chat-backgrounds").then((url) => {
+      objectUrl = url?.startsWith("blob:") ? url : null;
+      if (cancelled) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      setCustomBgUrl(url);
+    });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [chat?.background_type, chat?.background_value]);
 
   async function sendMessage() {
     const text = input.trim();

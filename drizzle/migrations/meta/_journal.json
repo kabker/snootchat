@@ -99,6 +99,13 @@
       "when": 1796418857190,
       "tag": "0013_add_synced_appearance_preference",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796419786402,
+      "tag": "0014_restrict_profile_discovery_and_chat_invites",
+      "breakpoints": true
     }
   ]
 }
