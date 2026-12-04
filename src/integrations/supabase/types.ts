@@ -386,6 +386,7 @@ export type Database = {
           username: string
         }[]
       }
+      leave_group_chat: { Args: { target_chat_id: string }; Returns: undefined }
       merge_accounts: {
         Args: { _source: string; _target: string }
         Returns: undefined

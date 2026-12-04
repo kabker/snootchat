@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import EmojiPicker, { EmojiStyle, Theme } from "emoji-picker-react";
@@ -6,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { bubbleClasses, BUBBLE_COLORS, CHAT_BACKGROUNDS, type BubbleColor, type PresetId } from "@/lib/chat-presets";
 import { resolveStorageUrl, uploadFile } from "@/lib/storage";
-import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, SmilePlus, Users, X, UserRound, ChevronRight, Paperclip, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Image as ImageIcon, Info, Palette, Send, Settings, SmilePlus, Users, X, UserRound, ChevronRight, Paperclip, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
 import type { ProfileLite } from "@/lib/chats";
 import { UserSearch } from "@/components/UserSearch";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ import { useAppearance } from "@/components/AppearanceProvider";
 import { useNicknames, saveNickname } from "@/lib/nicknames";
 import { canCall, imageExtension } from "@/lib/call-rules";
 import { groupReactions, nextReaction, type MessageReaction } from "@/lib/message-reactions";
+import { canDeleteGroup, canLeaveGroup } from "@/lib/group-actions";
+import { deleteMyGroup } from "@/lib/group.functions";
 
 export const Route = createFileRoute("/_authenticated/chats/$chatId")({
   component: ChatThread,
@@ -65,6 +68,7 @@ function ChatThread() {
   const { chatId } = Route.useParams();
   const { userId } = Route.useRouteContext();
   const navigate = useNavigate();
+  const deleteGroupFn = useServerFn(deleteMyGroup);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -81,6 +85,8 @@ function ChatThread() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Message | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [groupAction, setGroupAction] = useState<"leave" | "delete" | null>(null);
+  const [groupActionBusy, setGroupActionBusy] = useState(false);
   const [showBg, setShowBg] = useState(false);
   const [showBubble, setShowBubble] = useState(false);
   const [showMembers, setShowMembers] = useState(false);

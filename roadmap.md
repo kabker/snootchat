@@ -22,6 +22,11 @@
 - [x] Show edited labels, deleted-message placeholders, and updated chat previews.
 - [x] Verify sending, editing, and deleting in a real preview conversation.
 
+# Group leaving and deletion
+- [ ] Add owner-only group deletion with media cleanup.
+- [ ] Let accepted members leave, with safe ownership handoff.
+- [ ] Test permissions and verify both flows in preview.
+
 # Message reactions
 - [ ] Add secure per-message reactions with a full emoji picker.
 - [ ] Show live grouped reaction counts and let participants change or remove their own reaction.
