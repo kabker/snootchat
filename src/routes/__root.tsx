@@ -9,7 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Toaster } from "sonner";
+import { AppearanceProvider } from "@/components/AppearanceProvider";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -113,8 +113,9 @@ function RootComponent() {
   }, [router, queryClient]);
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster theme="light" position="top-center" richColors />
+      <AppearanceProvider userId={callUserId}>
+        <Outlet />
+      </AppearanceProvider>
     </QueryClientProvider>
   );
 }

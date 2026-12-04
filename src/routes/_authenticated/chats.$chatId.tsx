@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MessageImage } from "@/components/MessageImage";
 import { ImageCropper } from "@/components/ImageCropper";
+import { useAppearance } from "@/components/AppearanceProvider";
 import { useNicknames, saveNickname } from "@/lib/nicknames";
 import { canCall, imageExtension } from "@/lib/call-rules";
 import { groupReactions, nextReaction, type MessageReaction } from "@/lib/message-reactions";
@@ -936,6 +937,7 @@ function ReactionPicker({
   onSelect: (emoji: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { appearance } = useAppearance();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -960,7 +962,7 @@ function ReactionPicker({
         <EmojiPicker
           width="min(350px, calc(100vw - 2rem))"
           height={400}
-          theme={Theme.LIGHT}
+          theme={appearance === "dark" ? Theme.DARK : Theme.LIGHT}
           emojiStyle={EmojiStyle.NATIVE}
           lazyLoadEmojis
           autoFocusSearch={false}

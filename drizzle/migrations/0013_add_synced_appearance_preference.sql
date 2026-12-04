@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN appearance text NOT NULL DEFAULT 'light' CHECK (appearance IN ('light', 'dark'));

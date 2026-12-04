@@ -331,6 +331,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          appearance: string
           avatar_url: string | null
           bio: string
           created_at: string
@@ -342,6 +343,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          appearance?: string
           avatar_url?: string | null
           bio?: string
           created_at?: string
@@ -352,6 +354,7 @@ export type Database = {
           username_changed_at?: string | null
         }
         Update: {
+          appearance?: string
           avatar_url?: string | null
           bio?: string
           created_at?: string

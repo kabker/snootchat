@@ -92,6 +92,13 @@
       "when": 1796418690676,
       "tag": "0012_restrict_avatar_reads_to_authorized_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796418857190,
+      "tag": "0013_add_synced_appearance_preference",
+      "breakpoints": true
     }
   ]
 }

@@ -26,3 +26,7 @@
 - [ ] Add secure per-message reactions with a full emoji picker.
 - [ ] Show live grouped reaction counts and let participants change or remove their own reaction.
 - [ ] Test reaction rules and verify the flow in a real preview conversation.
+
+# Appearance
+- [x] Add Light and Dark choices in Settings with account-synced persistence.
+- [x] Verify switching, reloading, and a second device session.

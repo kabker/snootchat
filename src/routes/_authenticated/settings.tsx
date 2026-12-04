@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, Sun, Moon } from "lucide-react";
+import { useAppearance } from "@/components/AppearanceProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { BottomNav } from "@/components/BottomNav";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 
 function SettingsPage() {
   const navigate = useNavigate();
+  const { appearance, ready, saving, saveAppearance } = useAppearance();
   const [hasPassword, setHasPassword] = useState(true);
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
@@ -103,6 +105,20 @@ function SettingsPage() {
             <ChevronRight className="w-4 h-4" />
           </span>
         </Link>
+      </section>
+
+      <section className="mt-6 border-b border-border pb-6">
+        <h2 className="font-semibold mb-3">Appearance</h2>
+        <div role="group" aria-label="Appearance" className="grid grid-cols-2 gap-2 rounded-lg bg-secondary p-1">
+          <Button variant={appearance === "light" ? "default" : "ghost"} aria-pressed={appearance === "light"}
+            disabled={!ready || saving} onClick={() => void saveAppearance("light")} className="h-11 rounded-md">
+            <Sun /> Light
+          </Button>
+          <Button variant={appearance === "dark" ? "default" : "ghost"} aria-pressed={appearance === "dark"}
+            disabled={!ready || saving} onClick={() => void saveAppearance("dark")} className="h-11 rounded-md">
+            <Moon /> Dark
+          </Button>
+        </div>
       </section>
 
       <section className="mt-6 border-b border-border pb-8">

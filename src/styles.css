@@ -105,7 +105,30 @@
   --sidebar-ring: var(--ring);
 }
 
-.dark { color-scheme: dark; }
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.16 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.21 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.23 0 0 / 0.96);
+  --popover-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.68 0.18 255);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.26 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.26 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.3 0.035 255);
+  --accent-foreground: oklch(0.8 0.13 255);
+  --destructive: oklch(0.7 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.38 0 0 / 0.7);
+  --input: oklch(0.28 0 0);
+  --ring: oklch(0.68 0.18 255);
+  --bubble-gray: oklch(0.3 0 0);
+  --bubble-gray-foreground: oklch(0.96 0 0);
+}
 
 /* 8 preset chat backgrounds */
 @utility bg-preset-aurora {
