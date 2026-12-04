@@ -12,3 +12,4 @@
 - The authenticated layout owns the desktop navigation rail; the chats layout owns the shared chat list and child outlet so conversations retain list navigation.
 - Use the shared ChatsPanel for chat list, search, requests, and new-chat actions; keep these existing data operations together to avoid divergent desktop and mobile behavior.
 - Store image messages as private chat-images paths in attachment_path, not encoded text bodies; signed URLs preserve member access and native GIF playback.
+- Avatar reads must be restricted to the caller's upload folder or the current avatar of an authorized chat/invitation profile; this prevents browsing unrelated and historical photos.
