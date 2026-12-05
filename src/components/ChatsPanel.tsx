@@ -36,12 +36,15 @@ export function ChatsPanel({ userId, activeChatId }: { userId: string; activeCha
 
   useEffect(() => {
     load();
+    const refresh = () => { void load(); };
+    window.addEventListener("snootchat:chats-changed", refresh);
     const channel = supabase
       .channel(`user-updates-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_members" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => load())
       .subscribe();
     return () => {
+      window.removeEventListener("snootchat:chats-changed", refresh);
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

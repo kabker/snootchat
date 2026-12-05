@@ -32,7 +32,8 @@ export const deleteMyGroup = createServerFn({ method: "POST" })
       const files: string[] = [];
       const folders = [data.chatId];
       while (folders.length > 0) {
-        const folder = folders.pop()!;
+        const folder = folders.pop();
+        if (folder === undefined) break;
         let offset = 0;
         while (true) {
           const { data: entries, error } = await supabaseAdmin.storage.from(bucket).list(folder, {

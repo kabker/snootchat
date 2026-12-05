@@ -12,6 +12,12 @@ describe("group deletion", () => {
   it("does not allow deleting a direct message as a group", () => {
     expect(canDeleteGroup({ is_group: false, created_by: "owner-1" }, "owner-1")).toBe(false);
   });
+
+  it("moves deletion rights to the new owner after ownership handoff", () => {
+    const transferredGroup = { is_group: true, created_by: "member-2" };
+    expect(canDeleteGroup(transferredGroup, "member-2")).toBe(true);
+    expect(canDeleteGroup(transferredGroup, "owner-1")).toBe(false);
+  });
 });
 
 describe("group leaving", () => {

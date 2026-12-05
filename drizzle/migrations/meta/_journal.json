@@ -113,6 +113,13 @@
       "when": 1796420676012,
       "tag": "0015_group_leave_and_owner_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796500388927,
+      "tag": "0016_fix_group_leave_row_lookup",
+      "breakpoints": true
     }
   ]
 }

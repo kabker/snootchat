@@ -20,6 +20,7 @@ import { canCall, imageExtension } from "@/lib/call-rules";
 import { groupReactions, nextReaction, type MessageReaction } from "@/lib/message-reactions";
 import { canDeleteGroup, canLeaveGroup } from "@/lib/group-actions";
 import { deleteMyGroup } from "@/lib/group.functions";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/chats/$chatId")({
   component: ChatThread,
@@ -122,6 +123,34 @@ function ChatThread() {
   const myMembership = members.find((m) => m.user_id === userId);
   const others = members.filter((m) => m.user_id !== userId);
   const otherAccepted = others.filter((m) => m.status === "accepted");
+  const isGroupOwner = canDeleteGroup(chat, userId);
+  const mayLeaveGroup = canLeaveGroup({ isOwner: isGroupOwner, otherAcceptedMembers: otherAccepted.length });
+
+  async function confirmGroupAction() {
+    if (!chat?.is_group || myMembership?.status !== "accepted" || !groupAction || groupActionBusy) return;
+    if (groupAction === "delete" && !isGroupOwner) return;
+    if (groupAction === "leave" && !mayLeaveGroup) return;
+    setGroupActionBusy(true);
+    try {
+      if (groupAction === "delete") {
+        const result = await deleteGroupFn({ data: { chatId } });
+        if (result.mediaCleanupFailed) toast.warning("Group deleted, but some uploaded files could not be removed.");
+        else toast.success("Group deleted");
+      } else {
+        const { error } = await supabase.rpc("leave_group_chat", { target_chat_id: chatId });
+        if (error) throw new Error(error.message);
+        toast.success("You left the group");
+      }
+      setGroupAction(null);
+      setShowDetails(false);
+      window.dispatchEvent(new Event("snootchat:chats-changed"));
+      await navigate({ to: "/chats" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update this group");
+    } finally {
+      setGroupActionBusy(false);
+    }
+  }
 
   async function loadAll(showSpinner = false) {
     if (showSpinner) setLoading(true);
@@ -206,6 +235,8 @@ function ChatThread() {
     setReactions([]);
     setEditingId(null);
     setDeleteTarget(null);
+    setGroupAction(null);
+    setShowDetails(false);
     loadAll(true);
     const ch = supabase
       .channel(`chat-${chatId}`)
@@ -856,7 +887,30 @@ function ChatThread() {
       <Button variant="ghost" onClick={() => setShowBubble(true)} className="w-full justify-start h-12"><Palette /> Bubble color <ChevronRight className="ml-auto" /></Button>
       <Button variant="ghost" onClick={() => setShowBg(true)} className="w-full justify-start h-12"><ImageIcon /> Background <ChevronRight className="ml-auto" /></Button>
       {chat.is_group && <Button variant="ghost" onClick={() => setShowMembers(true)} className="w-full justify-start h-12"><Users /> Members <ChevronRight className="ml-auto" /></Button>}
+      {chat.is_group && myMembership.status === "accepted" && <div className="mt-6 border-t border-border pt-3 space-y-1">
+        <Button variant="ghost" className="w-full justify-start h-12 text-destructive hover:text-destructive" disabled={!mayLeaveGroup || groupActionBusy} onClick={() => setGroupAction("leave")}><LogOut /> Leave group</Button>
+        {isGroupOwner && <Button variant="ghost" className="w-full justify-start h-12 text-destructive hover:text-destructive" disabled={groupActionBusy} onClick={() => setGroupAction("delete")}><Trash2 /> Delete group</Button>}
+        {isGroupOwner && !mayLeaveGroup && <p className="text-xs text-muted-foreground px-4">You’re the only accepted member. Delete the group instead.</p>}
+      </div>}
     </aside>}
+
+      <AlertDialog open={groupAction !== null} onOpenChange={(open) => { if (!open && !groupActionBusy) setGroupAction(null); }}>
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md rounded-lg" onEscapeKeyDown={(event) => { if (groupActionBusy) event.preventDefault(); }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{groupAction === "delete" ? "Delete group?" : "Leave group?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {groupAction === "delete" ? "This permanently deletes the group, messages, reactions, and uploaded images for everyone. This can’t be undone." : isGroupOwner ? "You’ll lose access to this group. Ownership will pass to the longest-standing accepted member, and the group will stay available to everyone else." : "You’ll lose access to this group and its messages. The group will stay available to everyone else."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:space-x-0">
+            <Button variant="secondary" disabled={groupActionBusy} onClick={() => setGroupAction(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={groupActionBusy} onClick={() => void confirmGroupAction()}>
+              {groupActionBusy ? <Loader2 className="size-4 animate-spin" /> : groupAction === "delete" ? <Trash2 className="size-4" /> : <LogOut className="size-4" />}
+              {groupAction === "delete" ? "Delete group" : "Leave group"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {deleteTarget && (
         <Sheet onClose={() => { if (!deleting) setDeleteTarget(null); }} title="Delete message?">
