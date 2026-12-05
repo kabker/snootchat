@@ -1,8 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 
-const AUTHENTICATED_DOWNLOAD_BUCKETS = new Set(["chat-images", "chat-backgrounds"]);
+const AUTHENTICATED_DOWNLOAD_BUCKETS = new Set(["avatars", "chat-images", "chat-backgrounds"]);
 
-// Chat media is downloaded through the member-only storage policy on every load.
+// Private media is downloaded through its current storage policy on every load.
 // Blob URLs stay inside this browser session, unlike reusable signed links.
 export async function resolveStorageUrl(value: string | null | undefined, bucket: string): Promise<string | null> {
   if (!value) return null;
